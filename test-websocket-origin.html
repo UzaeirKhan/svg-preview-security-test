@@ -23,9 +23,15 @@
             margin-bottom: 15px;
         }
 
+        input {
+            width: 95%;
+            padding: 10px;
+            margin: 8px 0 15px;
+        }
+
         button {
             padding: 10px 16px;
-            margin: 5px;
+            margin-right: 5px;
             cursor: pointer;
         }
 
@@ -33,14 +39,9 @@
             background: #171717;
             color: #00ff90;
             padding: 15px;
-            min-height: 150px;
+            min-height: 180px;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
-            border-radius: 6px;
-        }
-
-        .warning {
-            color: #b45309;
         }
     </style>
 </head>
@@ -50,23 +51,18 @@
 <h1>WebSocket Origin Security Test</h1>
 
 <div class="card">
-    <h3>Test information</h3>
+    <h3>Test configuration</h3>
+
+    <label for="target">Target WebSocket URL</label>
+    <input
+        id="target"
+        type="url"
+        value="wss://staging.example.org/board-collaboration/?EIO=4&transport=websocket"
+    >
 
     <p><strong>Current origin:</strong>
         <span id="origin"></span>
     </p>
-
-    <p><strong>Target:</strong>
-        <span id="target"></span>
-    </p>
-
-    <p class="warning">
-        Use only against an authorized dev/staging environment.
-    </p>
-</div>
-
-<div class="card">
-    <h3>WebSocket test</h3>
 
     <button onclick="connect()">Connect</button>
     <button onclick="disconnect()">Disconnect</button>
@@ -74,64 +70,67 @@
 </div>
 
 <div class="card">
-    <h3>Test results</h3>
-    <div id="output"></div>
+    <h3>Connection results</h3>
+    <pre id="output"></pre>
 </div>
 
 <script>
-    const WS_URL =
-        "wss://main.niedersachsen.schulcloud-verbund.org/board-collaboration/?EIO=4&transport=websocket";
-
     let socket = null;
 
     document.getElementById("origin").textContent =
         window.location.origin;
-
-    document.getElementById("target").textContent = WS_URL;
 
     function log(message) {
         const output = document.getElementById("output");
 
         output.textContent +=
             new Date().toLocaleTimeString() +
-            " - " + message + "\n";
+            " | " + message + "\n";
     }
 
     function connect() {
         if (socket &&
             socket.readyState !== WebSocket.CLOSED) {
-            log("A connection is already active.");
+            log("Connection already active.");
             return;
         }
 
-        log("Starting WebSocket connection...");
-        log("Browser origin: " + window.location.origin);
+        const target = document.getElementById("target").value.trim();
 
         try {
-            socket = new WebSocket(WS_URL);
+            const parsed = new URL(target);
 
-            socket.onopen = function () {
-                log("WebSocket connected.");
-                log("Handshake accepted by server.");
+            if (parsed.protocol !== "wss:") {
+                throw new Error("Only secure WSS URLs are allowed.");
+            }
+
+            log("Starting connection...");
+            log("Origin: " + window.location.origin);
+            log("Target: " + parsed.origin + parsed.pathname);
+
+            socket = new WebSocket(target);
+
+            socket.onopen = () => {
+                log("WebSocket transport connected.");
             };
 
-            socket.onmessage = function (event) {
-                log("Message received (" +
-                    event.data.length + " characters).");
+            socket.onmessage = (event) => {
+                log("Message received: " + event.data.length +
+                    " characters");
             };
 
-            socket.onerror = function () {
-                log("WebSocket error. Inspect DevTools Network > WS.");
+            socket.onerror = () => {
+                log("WebSocket error. Check browser DevTools and Burp.");
             };
 
-            socket.onclose = function (event) {
+            socket.onclose = (event) => {
                 log("Connection closed.");
                 log("Close code: " + event.code);
                 log("Reason: " + (event.reason || "Not provided"));
             };
 
         } catch (error) {
-            log("Connection exception: " + error.message);
+            log("Error: " + error.message);
         }
     }
 
