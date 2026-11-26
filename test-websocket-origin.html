@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WebSocket Origin Security Test</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 850px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+            color: #222;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            padding: 10px 16px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        #output {
+            background: #171717;
+            color: #00ff90;
+            padding: 15px;
+            min-height: 150px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            border-radius: 6px;
+        }
+
+        .warning {
+            color: #b45309;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>WebSocket Origin Security Test</h1>
+
+<div class="card">
+    <h3>Test information</h3>
+
+    <p><strong>Current origin:</strong>
+        <span id="origin"></span>
+    </p>
+
+    <p><strong>Target:</strong>
+        <span id="target"></span>
+    </p>
+
+    <p class="warning">
+        Use only against an authorized dev/staging environment.
+    </p>
+</div>
+
+<div class="card">
+    <h3>WebSocket test</h3>
+
+    <button onclick="connect()">Connect</button>
+    <button onclick="disconnect()">Disconnect</button>
+    <button onclick="clearLog()">Clear log</button>
+</div>
+
+<div class="card">
+    <h3>Test results</h3>
+    <div id="output"></div>
+</div>
+
+<script>
+    const WS_URL =
+        "wss://main.niedersachsen.schulcloud-verbund.org/board-collaboration/?EIO=4&transport=websocket";
+
+    let socket = null;
+
+    document.getElementById("origin").textContent =
+        window.location.origin;
+
+    document.getElementById("target").textContent = WS_URL;
+
+    function log(message) {
+        const output = document.getElementById("output");
+
+        output.textContent +=
+            new Date().toLocaleTimeString() +
+            " - " + message + "\n";
+    }
+
+    function connect() {
+        if (socket &&
+            socket.readyState !== WebSocket.CLOSED) {
+            log("A connection is already active.");
+            return;
+        }
+
+        log("Starting WebSocket connection...");
+        log("Browser origin: " + window.location.origin);
+
+        try {
+            socket = new WebSocket(WS_URL);
+
+            socket.onopen = function () {
+                log("WebSocket connected.");
+                log("Handshake accepted by server.");
+            };
+
+            socket.onmessage = function (event) {
+                log("Message received (" +
+                    event.data.length + " characters).");
+            };
+
+            socket.onerror = function () {
+                log("WebSocket error. Inspect DevTools Network > WS.");
+            };
+
+            socket.onclose = function (event) {
+                log("Connection closed.");
+                log("Close code: " + event.code);
+                log("Reason: " + (event.reason || "Not provided"));
+            };
+
+        } catch (error) {
+            log("Connection exception: " + error.message);
+        }
+    }
+
+    function disconnect() {
+        if (socket) {
+            socket.close();
+            log("Disconnect requested.");
+        }
+    }
+
+    function clearLog() {
+        document.getElementById("output").textContent = "";
+    }
+</script>
+
+</body>
+</html>
